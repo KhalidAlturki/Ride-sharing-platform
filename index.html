@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniRide - Auth</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-card">
+            <div class="brand-header" style="text-align: center; display: block;">
+                <div>
+                    <h1 class="app-name">UNIRIDE</h1>
+                    <p class="app-tagline">Ride Sharing</p>
+                </div>
+            </div>
+
+            <section id="loginSection">
+                <h2 class="auth-title">Login</h2>
+                <p class="auth-subtitle">Sign in with your university account.</p>
+
+                <form class="auth-form" id="loginForm">
+                    <div class="input-group">
+                        <label for="loginEmail">University Email</label>
+                        <input type="email" id="loginEmail" placeholder="example@stu.imamu.edu.sa" required />
+                    </div>
+                    <div class="input-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" placeholder="••••••••" required />
+                    </div>
+
+                    <div class="password-options" style="display:flex; justify-content:flex-end; margin-bottom:15px;">
+                        <a href="#" id="forgotPasswordLink" class="link-small text-muted" style="font-size:0.85rem; color:#666; text-decoration:none;">Forgot password?</a>
+                    </div>
+
+                    <button type="submit" class="btn primary-btn">Login</button>
+                </form>
+
+                <p class="switch-text">
+                    Don’t have an account?
+                    <button type="button" class="link-button" onclick="showSignUp()">Create an account</button>
+                </p>
+            </section>
+
+            <section id="signupSection" class="hidden">
+                <h2 class="auth-title">Create Account</h2>
+                <p class="auth-subtitle">Student verification required.</p>
+
+                <form class="auth-form" id="signupForm">
+                    <div class="input-group">
+                        <label for="fullName">Full Name</label>
+                        <input type="text" id="fullName" placeholder="Your Name" required />
+                    </div>
+                    <div class="input-group">
+                        <label for="signupEmail">University Email</label>
+                        <input type="email" id="signupEmail" placeholder="example@stu.imamu.edu.sa" required />
+                    </div>
+                    <div class="input-group">
+                        <label for="phone">Phone</label>
+                        <input type="tel" id="phone" placeholder="05xxxxxxxx" />
+                    </div>
+                    <div class="input-group">
+                        <label for="signupPassword">Password</label>
+                        <input type="password" id="signupPassword" placeholder="••••••••" required />
+                    </div>
+                    <div class="input-group">
+                        <label for="confirmPassword">Confirm Password</label>
+                        <input type="password" id="confirmPassword" placeholder="Re-enter password" required />
+                    </div>
+                    <button type="submit" class="btn primary-btn">Sign Up</button>
+                </form>
+
+                <p class="switch-text">
+                    Already have an account?
+                    <button type="button" class="link-button" onclick="showLogin()">Login here</button>
+                </p>
+            </section>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import {
+            getAuth,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            sendEmailVerification,
+            sendPasswordResetEmail,
+            onAuthStateChanged,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAAWPJu-gBN4oBlttsnb-MgbCkZUlJRnzw",
+            authDomain: "ride-95089.firebaseapp.com",
+            projectId: "ride-95089",
+            storageBucket: "ride-95089.firebasestorage.app",
+            messagingSenderId: "363580082436",
+            appId: "1:363580082436:web:e1e922765ca02d1fdf2851"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // 1. الحماية: إذا كان مسجلاً، انقله للخريطة فوراً
+        onAuthStateChanged(auth, (user) => {
+            if (user && user.emailVerified) {
+                window.location.replace("home.html");
+            }
+        });
+
+        // 2. تسجيل الدخول
+        const loginForm = document.getElementById("loginForm");
+        if (loginForm) {
+            loginForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const email = document.getElementById("loginEmail").value;
+                const password = document.getElementById("loginPassword").value;
+
+                try {
+                    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                    const user = userCredential.user;
+
+                    if (!user.emailVerified) {
+                        alert("⚠️ بريدك غير مفعل. تفقد الإيميل.");
+                        await signOut(auth);
+                        return;
+                    }
+                    // التحويل سيتم تلقائياً
+                } catch (error) {
+                    console.error("Login Error:", error.code);
+                    alert("⚠️ خطأ في الدخول: تأكد من البيانات.");
+                }
+            });
+        }
+
+        // 3. إنشاء حساب
+        const signupForm = document.getElementById("signupForm");
+        if (signupForm) {
+            signupForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const fullName = document.getElementById("fullName").value;
+                const email = document.getElementById("signupEmail").value;
+                const phone = document.getElementById("phone").value;
+                const password = document.getElementById("signupPassword").value;
+                const confirmPassword = document.getElementById("confirmPassword").value;
+
+                if (password !== confirmPassword) { alert("كلمات المرور غير متطابقة"); return; }
+
+                try {
+                    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    const user = userCredential.user;
+                    await sendEmailVerification(user);
+                    await setDoc(doc(db, "users", user.uid), {
+                        fullName, email, phone, role: "student", createdAt: new Date()
+                    });
+                    alert("✅ تم التسجيل! تفقد إيميلك للتفعيل.");
+                    if (typeof showLogin === "function") showLogin();
+                } catch (error) {
+                    alert("❌ خطأ: " + error.message);
+                }
+            });
+        }
+
+        // 4. كود تشغيل زر استعادة كلمة المرور
+        const forgotPasswordLink = document.getElementById("forgotPasswordLink");
+        if (forgotPasswordLink) {
+            forgotPasswordLink.addEventListener("click", async (e) => {
+                e.preventDefault();
+                
+                // نأخذ الإيميل المكتوب في خانة الدخول
+                const email = document.getElementById("loginEmail").value;
+                
+                if (!email) {
+                    alert("الرجاء كتابة بريدك الإلكتروني في خانة الإيميل أعلاه أولاً.");
+                    return;
+                }
+
+                try {
+                    await sendPasswordResetEmail(auth, email);
+                    alert("✅ تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.\nيرجى تفقد صندوق الوارد.");
+                } catch (error) {
+                    let msg = error.message;
+                    if(error.code === 'auth/user-not-found') msg = "هذا البريد غير مسجل لدينا.";
+                    alert("❌ حدث خطأ: " + msg);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
